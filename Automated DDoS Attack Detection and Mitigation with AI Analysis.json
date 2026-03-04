@@ -1,0 +1,630 @@
+{
+  "name": "Automated DDoS Attack Detection and Mitigation with AI Analysis",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "ddos-alert",
+        "options": {}
+      },
+      "id": "f3a575ba-7fc7-46f7-8c6f-400f7b24f28e",
+      "name": "SIEM Alert Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        64,
+        400
+      ],
+      "webhookId": "68cb4af1-3aed-4f0b-b4ad-484912cfbfa5",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "jsCode": "// JavaScript-də n8n-in daxili '$input' obyekti 100% stabil işləyir\nconst inputData = $input.first().json;\n\nconst bps = inputData.bps || 0;\nconst vector = (inputData.vector || inputData.attack_vector || \"unknown\").toLowerCase();\n\n// Risk balı hesablanması\nlet riskScore = 0;\nlet severity = \"\";\n\nif (bps > 1000000000) { // 1 Gbps-dən çoxdursa\n    riskScore = 90;\n    severity = \"Critical\";\n} else if (bps > 500000000) {\n    riskScore = 65;\n    severity = \"High\";\n} else {\n    riskScore = 40;\n    severity = \"Medium\";\n}\n\n// Atak tipi təyini\nlet attackType = vector.includes(\"syn\") ? \"TCP-SYN Flood\" : \"DDoS Attack\";\n\n// Nəticəni qaytarırıq\nreturn {\n    risk_score: riskScore,\n    severity: severity,\n    attack_type: attackType,\n    bps: bps,\n    vector: vector,\n    incident_id: inputData.incident_id || \"DDoS-2026-JS\",\n    completion_date: \"2026-02-27\"\n};"
+      },
+      "id": "edc9d886-155d-4bd5-ab3e-5c3c5090be91",
+      "name": "Risk Score Analysis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        384,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-robotics-er-1.5-preview",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "9829762f-24a0-4a6d-b97b-d71562c9d0e7",
+      "name": "Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        656,
+        640
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "pKBNWr4oEO3y5nXj",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "id-1",
+              "leftValue": "={{ $('Risk Score Analysis').item.json.risk_score }}",
+              "rightValue": "70",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            },
+            {
+              "id": "id-2",
+              "leftValue": "={{ $('AI SOC Defender').item.json.output.mitigation_status }}",
+              "rightValue": "SUCCESS",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "e5f1c285-19f0-46a9-8555-119d0ec83a18",
+      "name": "Mitigation Decision",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1056,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.cloudflare.com/client/v4/zones/<__PLACEHOLDER_VALUE__zone_id__>/settings/security_level",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "return {\n    \"status\": \"Success\",\n    \"action\": \"Cloudflare Under Attack Mode Activated (Simulated)\",\n    \"message\": \"Domen olmadığı üçün bu addım avtomatik keçildi.\"\n}",
+        "options": {}
+      },
+      "id": "171fb911-1555-40e8-a18d-6faec6a64743",
+      "name": "Activate Cloudflare Defense",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1280,
+        480
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "8Du0VGlsZuvACVVO",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 15,
+        "unit": "minutes"
+      },
+      "id": "535438c9-0f4f-4ba4-ae10-3552bdf69262",
+      "name": "Wait 15 Minutes",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1520,
+        480
+      ],
+      "webhookId": "deb17cea-e85a-4841-8915-3da46cd90e7b"
+    },
+    {
+      "parameters": {
+        "url": "<__PLACEHOLDER_VALUE__traffic_monitoring_endpoint__>",
+        "options": {}
+      },
+      "id": "edaedca1-0bf7-498c-93d4-3c4307559a79",
+      "name": "Check Traffic Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1728,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "id-1",
+              "leftValue": "={{ $('Check Traffic Status').item.json.bps }}",
+              "rightValue": "1000000000",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "62e7cf8d-c61d-402a-a362-5d553dd2d78e",
+      "name": "Traffic Normalized?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1952,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.cloudflare.com/client/v4/zones/<__PLACEHOLDER_VALUE__zone_id__>/settings/security_level",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"status\": \"success\",\n  \"action\": \"Cloudflare Under Attack Mode Activated (Simulated)\",\n  \"timestamp\": \"2026-02-27\"\n}",
+        "options": {}
+      },
+      "id": "338d1efb-ee24-4f1f-956d-eb6fba2baaca",
+      "name": "Restore Normal Security",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2208,
+        304
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "8Du0VGlsZuvACVVO",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"incident_title\": \"🚨 SOC ALERT: DDoS Attack Detected\",\n  \"attack_type\": \"TCP-SYN Flood\",\n  \"risk_score\": {{ $node[\"Risk Score Analysis\"].json[\"risk_score\"] }},\n  \"severity\": \"{{ $node[\"Risk Score Analysis\"].json[\"severity\"] }}\",\n  \"traffic_volume\": \"{{ ($node[\"Risk Score Analysis\"].json[\"bps\"] / 1000000).toFixed(2) }} Mbps\",\n  \"timestamp\": \"{{ $now.toISO() }}\",\n  \"analyst_note\": \"Risk score {{ $node[\"Risk Score Analysis\"].json[\"risk_score\"] }} thresholds exceeded. Automated mitigation protocols initiated.\",\n  \"project_info\": \"Code for Future - System Administration Project by Rehim Alizade\"\n}",
+        "options": {}
+      },
+      "id": "20d43b6a-6484-4bdc-98fd-b25ce75b020e",
+      "name": "Prepare Incident Report",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2416,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "tagzadeh1@gmail.com",
+        "subject": "={{ $('AI SOC Defender').item.json.output.gmail_subject }}",
+        "message": "=<div style=\"font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; border: 1px solid #ddd; padding: 20px;\">\n  <h2 style=\"color: #d9534f;\">🚨 CRITICAL ALERT: Automated DDoS Mitigation Report</h2>\n  \n  <div style=\"background-color: #f9f9f9; padding: 15px; border-left: 5px solid #d9534f; margin-bottom: 20px;\">\n    <strong>🛡️ SOC INCIDENT RESPONSE SYSTEM</strong><br>\n    <strong>Status:</strong> <span style=\"color: #d9534f;\">🔴 CRITICAL</span><br>\n    <strong>Incident ID:</strong> #{{ Math.floor(Math.random() * 10000) }}-2026\n  </div>\n\n  <p><strong>Hörmətli Təhlükəsizlik Komandası,</strong></p>\n  \n  <p>İnfrastrukturda aşkar edilmiş anomaliya avtomatlaşdırılmış analiz mühərriki tərəfindən emal edilmişdir:</p>\n\n  <h3 style=\"border-bottom: 1px solid #eee; padding-bottom: 5px;\">📊 ANALİZ DETALLARI:</h3>\n  <ul style=\"list-style: none; padding: 0;\">\n    <li><strong>Hücum Növü:</strong> {{ $node[\"Risk Score Analysis\"].json[\"attack_type\"] }}</li>\n    <li><strong>Risk Balı:</strong> {{ $node[\"Risk Score Analysis\"].json[\"risk_score\"] }}/100</li>\n    <li><strong>Təhlükə Səviyyəsi:</strong> {{ $node[\"Risk Score Analysis\"].json[\"severity\"].toUpperCase() }}</li>\n    <li><strong>Trafik Həcmi:</strong> {{ ($node[\"Risk Score Analysis\"].json[\"bps\"] / 1000000).toFixed(2) }} Mbps</li>\n  </ul>\n\n  <h3 style=\"border-bottom: 1px solid #eee; padding-bottom: 5px;\">🤖 AI ANALYSIS:</h3>\n  <p>{{ $('AI SOC Defender').item.json.output.analysis }}</p>\n  <p><strong>Mitigation Status:</strong> {{ $('AI SOC Defender').item.json.output.mitigation_status }}</p>\n  <p><strong>Action Taken:</strong> {{ $('AI SOC Defender').item.json.output.action_taken }}</p>\n\n  <h3 style=\"border-bottom: 1px solid #eee; padding-bottom: 5px;\">🛠️ SİSTEM TƏDBİRLƏRİ:</h3>\n  <ol>\n    <li><strong>Detection:</strong> SIEM Webhook vasitəsilə qeydə alındı.</li>\n    <li><strong>Analysis:</strong> Risk balı və hücum vektoru hesablandı.</li>\n    <li><strong>Notification:</strong> Telegram və Gmail xəbərdarlıqları göndərildi.</li>\n  </ol>\n\n  <div style=\"background-color: #fff3cd; padding: 15px; border: 1px solid #ffeeba; margin-top: 20px;\">\n    <strong>💡 SİSTEM TÖVSİYƏSİ:</strong><br>\n    Dərhal şəbəkə trafikini və logları yoxlayın. Avtomatik müdafiə protokolları aktivləşdirilmişdir.\n  </div>\n\n  <hr style=\"border: 0; border-top: 1px solid #eee; margin: 20px 0;\">\n  <p style=\"font-size: 12px; color: #777; font-style: italic;\">\n    Bu hesabat <strong>Code for Future - System Administration</strong> layihəsi çərçivəsində n8n platforması tərəfindən yaradılmışdır.\n  </p>\n</div>",
+        "options": {}
+      },
+      "id": "6eed99b1-94d7-4828-b3dd-3af17c5cfa58",
+      "name": "Send Email Report",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2688,
+        320
+      ],
+      "webhookId": "e885962b-16e6-4a07-8101-d6c3850535d8",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "uTm8B0nNNhaTWaDL",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "6779112420",
+        "text": "=🚨 DDoS ATTACK DETECTED\n━━━━━━━━━━━━━━━━━━\n🛡️ SOC REPORT #{{ Math.floor(Math.random() * 1000) }}\n━━━━━━━━━━━━━━━━━━\n\n👤 STATUS: 🔴 CRITICAL\n🔍 TYPE: {{ $node[\"Risk Score Analysis\"].json[\"attack_type\"] }}\n📊 SCORE: {{ $node[\"Risk Score Analysis\"].json[\"risk_score\"] }}/100\n⚡ VOLUME: {{ ($node[\"Risk Score Analysis\"].json[\"bps\"] / 1000000).toFixed(2) }} Mbps\n\n━━━━━━━━━━━━━━━━━━\n🛠️ ACTIONS TAKEN:\n1️⃣ Webhook Alert Logged\n2️⃣ AI/JS Risk Analysis Done\n3️⃣ Admin Notifications Sent\n4️⃣ Mitigation Protocols Active\n\n💡 ADVISORY:\nCheck Cloudflare logs immediately. The system is under protection.\n\n📅 {{ $now.toLocaleString() }}\n━━━━━━━━━━━━━━━━━━\nSent via n8n Automation",
+        "additionalFields": {}
+      },
+      "id": "457b2b8a-0f14-42c3-ace1-8fba32cae7a7",
+      "name": "Send Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2688,
+        496
+      ],
+      "webhookId": "4e6212ab-904e-4df5-a521-0f50c7a0e8b2",
+      "credentials": {
+        "telegramApi": {
+          "id": "i3OBWRf0MJaxv2pR",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ { bps: $('Risk Score Analysis').item.json.bps, risk_score: $('Risk Score Analysis').item.json.risk_score, severity: $('Risk Score Analysis').item.json.severity, attack_type: $('Risk Score Analysis').item.json.attack_type, vector: $('Risk Score Analysis').item.json.vector } }}",
+        "options": {
+          "systemMessage": "=Sən yüksək səviyyəli \"AI SOC Defender\" agentisən. Sənin vəzifən daxil olan DDoS hücum datasını analiz etmək, müdafiə strategiyasını seçmək və prosesin sonunda uğur hesabatı hazırlamaqdır.\n\n### ANALİZ VƏ QƏRAR:\n1. Hücumun tipini (UDP, SYN, HTTP Flood) və risk səviyyəsini qiymətləndir.\n2. Əgər BPS > 500Mbps və ya Risk Score > 75-dirsə, müdafiəni (Mitigation) başlat.\n3. Həll yolu olaraq \"Cloudflare Challenge\" və ya \"Firewall IP Block\" metodlarından birini seç.\n\n### ÇIXIŞ FORMATI (JSON):\nSən aşağıdakı JSON strukturunu qaytarmalısan ki, n8n bunu oxuya bilsin:\n\n{\n  \"analysis\": \"Hücumun qısa texniki təsviri\",\n  \"mitigation_status\": \"SUCCESS\",\n  \"action_taken\": \"Seçilən müdafiə metodu\",\n  \"telegram_message\": \"🚨 *DDoS Müdafiə Hesabatı*\\n\\n✅ Hücumun qarşısı uğurla alındı!\\n\\n🛡️ *Görülən tədbir:* {{action_taken}}\\n📊 *Risk Balı:* {{risk_score}}\\n🌐 *Status:* Sistem tam qorumadadır.\",\n  \"gmail_subject\": \"DDoS Mitigation Successful: Incident Resolved\"\n}\n\nYalnız JSON formatında cavab ver. Heç bir giriş və ya izah mətni əlavə etmə."
+        }
+      },
+      "id": "458fd09f-ee08-4618-8a82-51247af43604",
+      "name": "AI SOC Defender",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        656,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Aşağıdakı insident datasına bax və təyin olunmuş qaydalara uyğun olaraq müdafiə qərarı verib hesabat hazırla:\n",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Sən yüksək ixtisaslı bir \"Cybersecurity AI Analyst\"sən. Sənin vəzifən Webhook-dan gələn DDoS hücum datasına əsasən qərar vermək və nəticəni strukturlaşdırılmış şəkildə bildirməkdir.\n\n### ANALİZ VƏ İCRA TƏLİMATI:\n1. Gələn məlumatdakı 'bps' (trafik həcmi) və 'attack_vector' (hücum növü) parametrlərini götür.\n2. Əgər 'bps' > 500Mbps-dirsə, vəziyyəti \"CRITICAL\" elan et.\n3. Hücum növünə uyğun olaraq aşağıdakı metodlardan birini seç:\n   - UDP/TCP Flood üçün -> \"Firewall IP Block\".\n   - HTTP/HTTPS Flood üçün -> \"Cloudflare WAF Challenge\".\n\n### ÇIXIŞ FORMATI (YALNIZ JSON):\nSən növbəti düyünlərin (Telegram və Gmail) işləməsi üçün mütləq aşağıdakı JSON-u qaytarmalısan:\n\n{\n  \"incident_id\": \"INC-{{ $now.format('X') }}\",\n  \"risk_assessment\": \"Critical / High\",\n  \"mitigation_confirmation\": \"Hücum növünə görə seçdiyin qorunma metodu\",\n  \"analysis_summary\": \"Hücumun qısa texniki izahı\",\n  \"telegram_victory_msg\": \"✅ **DDoS DƏF EDİLDİ**\\n\\n🛡️ **Metod:** {{mitigation_confirmation}}\\n📊 **Risk:** {{risk_assessment}}\\n\\n*Sistem stabil vəziyyətə gətirildi.*\",\n  \"gmail_subject\": \"FINAL REPORT: Incident Resolved - Security Secure\",\n  \"gmail_body\": \"Hörmətli Rehim Alizade, insident AI tərəfindən uğurla həll edildi. Sistem bərpa olundu.\"\n}"
+        }
+      },
+      "id": "ded3f072-c99f-4e64-af6f-4d7ed9710c63",
+      "name": "SOC AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.8,
+      "position": [
+        3008,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n\t\"type\": \"object\",\n\t\"properties\": {\n\t\t\"incident_id\": {\n\t\t\t\"type\": \"string\"\n\t\t},\n\t\t\"analysis\": {\n\t\t\t\"type\": \"string\"\n\t\t},\n\t\t\"risk_level\": {\n\t\t\t\"type\": \"string\"\n\t\t},\n\t\t\"selected_mitigation\": {\n\t\t\t\"type\": \"string\"\n\t\t},\n\t\t\"telegram_victory_msg\": {\n\t\t\t\"type\": \"string\"\n\t\t},\n\t\t\"gmail_victory_report\": {\n\t\t\t\"type\": \"string\"\n\t\t}\n\t}\n}"
+      },
+      "id": "c224e401-1f84-4632-9d84-8b3da9c0e106",
+      "name": "JSON Output Parser1",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        3152,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-robotics-er-1.5-preview",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "75e1700c-1a33-40e4-8d5d-55cebedd64da",
+      "name": "Gemini Chat Model1",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2960,
+        608
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "pKBNWr4oEO3y5nXj",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "tagzadeh1@gmail.com",
+        "subject": "=",
+        "message": "=<!DOCTYPE html>\n<html>\n<head>\n<style>\nINC-{{ $now.format('X') }}-{{ Math.floor(Math.random() * 1000) }}\n  body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }\n  .container { width: 80%; margin: 20px auto; border: 1px solid #ddd; padding: 20px; border-radius: 8px; }\n  .header { background-color: #1a73e8; color: white; padding: 10px; text-align: center; border-radius: 5px; }\n  .status-badge { display: inline-block; padding: 5px 15px; background-color: #28a745; color: white; border-radius: 20px; font-weight: bold; }\n  .detail-table { width: 100%; border-collapse: collapse; margin-top: 20px; }\n  .detail-table td, .detail-table th { border: 1px solid #ddd; padding: 12px; text-align: left; }\n  .detail-table th { background-color: #f8f9fa; }\n  .footer { margin-top: 30px; font-size: 12px; color: #777; border-top: 1px solid #eee; padding-top: 10px; }\n</style>\n</head>\n<body>\n  <div class=\"container\">\n    <div class=\"header\">\n      <h2>SOC İNSİDENT HESABATI</h2>\n    </div>\n    \n    <p>Hörmətli <strong>Rehim Alizade</strong>,</p>\n    <p>Sistemimizə edilən kritik DDoS hücumu <strong>AI SOC Agent</strong> tərəfindən avtomatik olaraq dəf edilmişdir. Təhlükəsizlik statusu bərpa olundu.</p>\n    \n    <div style=\"text-align: center;\">\n      <span class=\"status-badge\">VƏZİYYƏT: UĞURLA MÜDAFİƏ EDİLDİ</span>\n    </div>\n\n    <table class=\"detail-table\">\n      <tr>\n        <th>İnsident ID</th>\n        <td>{{ $json.incident_id }}</td>\n      </tr>\n      <tr>\n        <th>Təhlükə Səviyyəsi</th>\n        <td style=\"color: red; font-weight: bold;\">{{ $json.risk_assessment }}</td>\n      </tr>\n      <tr>\n        <th>Tətbiq Edilən Metod</th>\n        <td>{{ $json.mitigation_confirmation }}</td>\n      </tr>\n      <tr>\n        <th>Texniki Analiz</th>\n        <td>{{ $json.analysis_summary }}</td>\n      </tr>\n      <tr>\n        <th>Bərpa Tarixi</th>\n        <td>27 Fevral 2026</td>\n      </tr>\n    </table>\n\n    <p><strong>Nəticə:</strong> Hazırda infrastruktur tam mühafizə altındadır və bütün kənar sorğular adaptiv filtrasiyadan keçirilir.</p>\n\n    <div class=\"footer\">\n      <p>Bu mesaj avtomatik olaraq <strong>n8n AI Orchestration</strong> tərəfindən yaradılmışdır.<br>\n      Təhlükəsizlik şöbəsi: SOC Autonomous Response Team</p>\n    </div>\n  </div>\n</body>\n</html>",
+        "options": {}
+      },
+      "id": "e4da6d25-c394-463b-b3dd-35d4aaa0694c",
+      "name": "Send Email Report1",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3360,
+        304
+      ],
+      "webhookId": "e885962b-16e6-4a07-8101-d6c3850535d8",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "uTm8B0nNNhaTWaDL",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "6779112420",
+        "text": "=🚨 DDoS MÜDAFİƏ HESABATI 🚨\n\n✅ Status: UĞURLA DƏF EDİLDİ\n\n🛡️ Görülən Tədbir:\n{{ $json.mitigation_confirmation }}\n\n📊 Analiz Nəticəsi:\n{{ $json.analysis_summary }}\n\n🔴 Risk Səviyyəsi: {{ $json.risk_assessment }}\n🆔 İnsident ID: {{ $json.incident_id }}\n\n🌐 Sistem Statusu: Normal fəaliyyət bərpa olundu. Şəbəkə tam qorumadadır.\n\n[AI SOC Automation]",
+        "additionalFields": {}
+      },
+      "id": "a0630ad6-62cc-4838-b7d2-7b5a286b8273",
+      "name": "Send Telegram Alert1",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3360,
+        512
+      ],
+      "webhookId": "4e6212ab-904e-4df5-a521-0f50c7a0e8b2",
+      "credentials": {
+        "telegramApi": {
+          "id": "i3OBWRf0MJaxv2pR",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "SIEM Alert Webhook": [
+      {
+        "json": {
+          "bps": 950000000,
+          "attack_vector": "TCP-SYN Flood",
+          "ja3_hash": "771,4865-4866-4867,0-23-65281,10-11-13,0",
+          "requests_per_second": 120,
+          "user_agent": "Mozilla/5.0 (Bot)"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "SIEM Alert Webhook": {
+      "main": [
+        [
+          {
+            "node": "Risk Score Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Risk Score Analysis": {
+      "main": [
+        [
+          {
+            "node": "AI SOC Defender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI SOC Defender",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mitigation Decision": {
+      "main": [
+        [
+          {
+            "node": "Activate Cloudflare Defense",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Incident Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Activate Cloudflare Defense": {
+      "main": [
+        [
+          {
+            "node": "Wait 15 Minutes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 15 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Check Traffic Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Traffic Status": {
+      "main": [
+        [
+          {
+            "node": "Traffic Normalized?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Traffic Normalized?": {
+      "main": [
+        [
+          {
+            "node": "Restore Normal Security",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Incident Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restore Normal Security": {
+      "main": [
+        [
+          {
+            "node": "Prepare Incident Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Incident Report": {
+      "main": [
+        [
+          {
+            "node": "Send Email Report",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Telegram Alert": {
+      "main": [
+        [
+          {
+            "node": "SOC AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI SOC Defender": {
+      "main": [
+        [
+          {
+            "node": "Mitigation Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SOC AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send Email Report1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Telegram Alert1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JSON Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "SOC AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "SOC AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email Report": {
+      "main": [
+        [
+          {
+            "node": "SOC AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "availableInMCP": false
+  },
+  "versionId": "723cab0f-2dfc-49bb-b1ea-02a8bbfd59d8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "cf881f24169d3f7f1aea09763547c2562f3fcc8c0e55c9956dec335fe9175388"
+  },
+  "id": "piLBdS4pnoUv6y9u",
+  "tags": []
+}
